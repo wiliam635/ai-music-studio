@@ -21,10 +21,15 @@ jobs:
       - name: Plugin host (VST3; the app still works without it)
         continue-on-error: true
         run: |
-          cmake -S packages/plugin-host -B phbuild -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0
-          cmake --build phbuild --config Release --target AMSPluginHost -j3
-          f=$(find phbuild -type f -path '*ams-plugin-host.app/Contents/MacOS/ams-plugin-host' | head -1)
+          (
+            set -e
+            cmake -S packages/plugin-host -B phbuild -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0
+            cmake --build phbuild --config Release --target AMSPluginHost -j3
+          ) > ph.log 2>&1 || { grep -E "error|Error" ph.log | head -8 | while read -r l; do echo "::error::$l"; done; exit 1; }
+          f=$(find phbuild -type f -perm +111 -name 'ams-plugin-host' | head -1)
+          if [ -z "$f" ]; then echo "::error::binary not found: $(find phbuild -name 'ams-plugin-host*' | head -5 | tr '\n' ' ')"; exit 1; fi
           cp "$f" packages/plugin-host/dist/ams-plugin-host
+          echo "::notice::plugin host built from $f"
       - name: Build the app
         working-directory: apps/desktop
         env:
@@ -38,7 +43,7 @@ jobs:
           codesign --force --deep --sign - "$APP"
           codesign --verify --deep "$APP"
           ditto -c -k --keepParent "$APP" AIMusicStudio-mac-arm64.zip
-          ls -la AIMusicStudio-mac-arm64.zip "$APP/Contents/Resources" "$APP/Contents/Resources/plugin-host"
+          ls -la AIMusicStudio-mac-arm64.zip "$APP/Contents/Resources"
       - uses: actions/upload-artifact@v4
         with:
           name: AIMusicStudio-mac-arm64
