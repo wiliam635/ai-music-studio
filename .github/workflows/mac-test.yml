@@ -20,10 +20,12 @@ jobs:
       - run: pnpm install
       - name: Plugin host (VST3; the app still works without it)
         continue-on-error: true
+        env:
+          MACOSX_DEPLOYMENT_TARGET: '14.0'
         run: |
           (
             set -e
-            cmake -S packages/plugin-host -B phbuild -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0
+            cmake -S packages/plugin-host -B phbuild -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=14.0
             cmake --build phbuild --config Release --target AMSPluginHost -j3
           ) > ph.log 2>&1 || { grep -E "error|Error" ph.log | head -8 | while read -r l; do echo "::error::$l"; done; exit 1; }
           f=$(find phbuild -type f -perm +111 -name 'ams-plugin-host' | head -1)
